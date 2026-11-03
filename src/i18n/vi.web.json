@@ -730,6 +730,7 @@
   "/review [path] — four reviewers with no context check the spec (Cảnh, Kiểm, Hiểu, Phản biện).": "/review [đường dẫn] — bốn người duyệt không có ngữ cảnh kiểm tra spec (Cảnh, Kiểm, Hiểu, Phản biện).",
   "/approve [force] — approve the reviewed spec; code changes in the folder unlock.": "/approve [force] — duyệt spec đã review; thư mục được phép sửa code.",
   "/spec [use <path>|done|skip] — show the open spec, switch to another, close it, or skip it for a small fix.": "/spec [use <đường dẫn>|done|skip] — xem spec đang mở, chuyển sang spec khác, đóng, hoặc bỏ qua cho một sửa nhỏ.",
+  "/cook [idea] — write the spec, review, approve and build it with no questions; alone it takes the open spec to code.": "/cook [ý tưởng] — viết spec, review, duyệt và viết code, không hỏi lại; gõ riêng /cook để đưa spec đang mở tới code.",
   "Web console": "Bảng điều khiển web",
   "Reading the core version…": "Đang đọc phiên bản core…",
   "The running core did not report its version.": "Core đang chạy không báo phiên bản.",

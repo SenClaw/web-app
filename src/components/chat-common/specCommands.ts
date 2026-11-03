@@ -32,9 +32,14 @@ const SPEC_COMMANDS: AgentCommandItem[] = [
     kind: 'command',
     desc: '/spec [use <path>|done|skip] — show the open spec, switch to another, close it, or skip it for a small fix.',
   },
+  {
+    key: 'cook',
+    kind: 'command',
+    desc: '/cook [idea] — write the spec, review, approve and build it with no questions; alone it takes the open spec to code.',
+  },
 ];
 
-/** The five commands with their descriptions translated by `t`. */
+/** The six commands with their descriptions translated by `t`. */
 export function specCommands(t: (en: string) => string): AgentCommandItem[] {
   return SPEC_COMMANDS.map((c) => ({ ...c, desc: c.desc ? t(c.desc) : c.desc }));
 }
