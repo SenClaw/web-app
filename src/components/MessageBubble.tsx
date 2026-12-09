@@ -14,7 +14,7 @@ import { FormCard } from './FormCard';
 import { WidgetCard } from './WidgetCard';
 import type { WidgetSpec, WidgetKind } from '../types';
 import { useAppContext } from '../contexts/AppContext';
-import { extractLeadingReasoningBlocks } from '../utils/reasoningBlocks';
+import { splitReasoning } from '../utils/reasoningBlocks';
 import { handleLinkPerDefaults, prefetchFlowDefaults } from '../utils/flowDefaults';
 import { useLang } from '../i18n';
 
@@ -245,12 +245,12 @@ function AgentBubble({ text, timestamp, isDarkMode, attachments, tokens }: { tex
   const [playState, setPlayState] = useState<'idle' | 'playing' | 'loading' | 'error'>('idle');
   const speakRef = useRef<SpeakHandle | null>(null);
   const { token } = theme.useToken();
-  const { reasoning, body } = extractLeadingReasoningBlocks(text);
+  const { reasoning, body } = splitReasoning(text);
   const navigate = useNavigate();
   const { t } = useLang();
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(text).then(() => {
+    navigator.clipboard.writeText(body || text).then(() => {
       setCopyState('copied');
       setTimeout(() => setCopyState('idle'), 2000);
     }).catch(() => {/* ignore */});
@@ -327,6 +327,9 @@ function AgentBubble({ text, timestamp, isDarkMode, attachments, tokens }: { tex
 
   return (
     <div className={`max-w-[85%] group${wide ? ' w-full' : ''}`}>
+      {/* Reasoning is a line of its own above the reply, as on desktop — never
+          inside the bubble, where it read as part of the answer. */}
+      {reasoning ? <ReasoningCollapsible markdown={reasoning} isDarkMode={isDarkMode} /> : null}
       <div 
         className="px-4 py-2.5 rounded-2xl rounded-tl-sm shadow-sm border"
         style={{ 
@@ -335,16 +338,6 @@ function AgentBubble({ text, timestamp, isDarkMode, attachments, tokens }: { tex
           borderColor: token.colorBorderSecondary
         }}
       >
-        {reasoning ? (
-          <ReasoningCollapsible markdown={reasoning} isDarkMode={isDarkMode} embedded />
-        ) : null}
-        {reasoning && body ? (
-          <div
-            className="my-2 border-t"
-            style={{ borderColor: token.colorBorderSecondary }}
-            aria-hidden
-          />
-        ) : null}
         {body ? <MarkdownContent content={body} isDarkMode={isDarkMode} /> : null}
         <ImageAttachments attachments={attachments || []} />
       </div>
@@ -564,7 +557,7 @@ export function MessageBubble({ message, onResolvePermission, onResolveQuestion,
   // fact it's just reasoning preamble that belongs in the tool-row
   // timeline. Render the inline ToolGroupCard-style "think" row instead.
   if (isAgent && (!attachments || attachments.length === 0)) {
-    const { reasoning, body } = extractLeadingReasoningBlocks(text);
+    const { reasoning, body } = splitReasoning(text);
     if (reasoning && !body.trim()) {
       return (
         <div className="ml-[38px]" /* matches avatar (28px) + gap (10px) so it aligns with bubbles */>

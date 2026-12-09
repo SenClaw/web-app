@@ -1,46 +1,52 @@
 /**
- * Strip leading model "reasoning" / chain-of-thought wrappers from assistant text
- * so the UI can show them in a collapsible (Gemini-style) instead of raw tags.
+ * Split a model's "reasoning" / chain-of-thought out of assistant text so the
+ * UI can show it as one collapsible "think" line instead of raw tags.
  *
- * Supports common model wrappers: Qwen `think`, DeepSeek `redacted_reasoning`, `redacted_thinking`, and a few mixed open/close pairs.
+ * Same rules as the desktop app's chat (`_splitThink`), so a reply reads alike
+ * on both:
+ * - every block counts, wherever it sits — not only one at the start;
+ * - an unterminated opener (still streaming) runs to the end of the text;
+ * - a closer whose opener was lost (streamed or stored separately) means the
+ *   message began inside reasoning;
+ * - stray tags left over are removed.
+ *
+ * Wrappers: Qwen `think`, `thinking`, DeepSeek `redacted_reasoning` /
+ * `redacted_thinking`, with or without attributes, in any case.
  */
-function leadingReasoningRe(open: string, close?: string): RegExp {
-  const c = close ?? open;
-  return new RegExp(`^(\\s*)<${open}\\b[^>]*>([\\s\\S]*?)<\\/${c}>`, 'i');
+const TAGS = ['think', 'thinking', 'redacted_' + 'reasoning', 'redacted_' + 'thinking'].join('|');
+const OPEN_RE = new RegExp(`<(?:${TAGS})\\b[^>]*>`, 'i');
+const OPEN_RE_G = new RegExp(`<(?:${TAGS})\\b[^>]*>`, 'gi');
+const CLOSE_RE = new RegExp(`</(?:${TAGS})>`, 'i');
+const CLOSE_RE_G = new RegExp(`</(?:${TAGS})>`, 'gi');
+const BLOCK_RE = new RegExp(`<(?:${TAGS})\\b[^>]*>([\\s\\S]*?)(?:</(?:${TAGS})>|$)`, 'gi');
+
+function stripTags(s: string): string {
+  return s.replace(OPEN_RE_G, '').replace(CLOSE_RE_G, '').trim();
 }
 
-const LEADING_REASONING_RES: RegExp[] = [
-  leadingReasoningRe('think'),
-  leadingReasoningRe('redacted_' + 'reasoning'),
-  leadingReasoningRe('redacted_' + 'thinking'),
-  leadingReasoningRe('think', 'redacted_' + 'reasoning'),
-  leadingReasoningRe('redacted_' + 'reasoning', 'think'),
-];
-
-export function extractLeadingReasoningBlocks(full: string): { reasoning: string; body: string } {
-  const parts: string[] = [];
-  let rest = full;
-  for (;;) {
-    const head = rest.trimStart();
-    let matched = false;
-    for (const re of LEADING_REASONING_RES) {
-      const m = head.match(re);
-      if (m && m.index === 0) {
-        const inner = (m[2] ?? '').trim();
-        if (inner.length > 0) {
-          parts.push(inner);
-        }
-        rest = head.slice(m[0].length);
-        matched = true;
-        break;
-      }
-    }
-    if (!matched) {
-      break;
-    }
+/** `reasoning`: every reasoning block, joined. `body`: the rest of the text. */
+export function splitReasoning(full: string): { reasoning: string; body: string } {
+  let norm = full;
+  const firstOpen = norm.search(OPEN_RE);
+  const firstClose = norm.search(CLOSE_RE);
+  if (firstClose !== -1 && (firstOpen === -1 || firstClose < firstOpen)) {
+    norm = `<think>${norm}`;
   }
+  if (!OPEN_RE.test(norm)) return { reasoning: '', body: full.trim() };
+
+  const thinks: string[] = [];
+  const body: string[] = [];
+  let cursor = 0;
+  for (const m of norm.matchAll(BLOCK_RE)) {
+    const start = m.index ?? 0;
+    if (start > cursor) body.push(norm.slice(cursor, start));
+    thinks.push(m[1] ?? '');
+    cursor = start + m[0].length;
+  }
+  if (cursor < norm.length) body.push(norm.slice(cursor));
+
   return {
-    reasoning: parts.join('\n\n'),
-    body: rest.trimStart(),
+    reasoning: thinks.map(stripTags).filter(Boolean).join('\n\n'),
+    body: body.map(stripTags).filter(Boolean).join('\n\n'),
   };
 }
